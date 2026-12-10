@@ -1,0 +1,235 @@
+================================================================================
+  JATIYO SRITI SHOUDHO (OpenGL 3D Scene) — SETUP & RUN GUIDE
+  Covers: (1) C++ with MSVC (Visual Studio + CMake + vcpkg)
+          (2) Python with PyOpenGL + FreeGLUT
+================================================================================
+
+PROJECT STRUCTURE
+-----------------
+  c:\dev\OpenGLApp\
+    ├── CMakeLists.txt           (C++ CMake build file)
+    ├── guide.txt                (This guide)
+    ├── src\                     (C++ source files)
+    │   ├── main.cpp
+    │   └── components\          (camera, environment, flag, geometry, ground,
+    │                             lawns, monument, platform, player, pool,
+    │                             sky, textures)
+    └── version_python\          (1-to-1 Python + PyOpenGL port)
+        ├── main.py
+        ├── requirements.txt
+        └── components\          (Matching Python modules)
+
+
+================================================================================
+PART 1: BUILDING & RUNNING THE C++ VERSION WITH MSVC (WINDOWS)
+================================================================================
+
+1. PREREQUISITES
+----------------
+  a) Visual Studio 2022 (or Visual Studio 2026 / Community Edition)
+     - During installation in Visual Studio Installer, make sure you check:
+         [x] Desktop development with C++
+         [x] C++ CMake tools for Windows
+  b) Git for Windows (https://git-scm.com/)
+  c) vcpkg package manager (used by CMakeLists.txt to provide FreeGLUT)
+
+2. INSTALL FREEGLUT VIA VCPKG (ONE-TIME SETUP)
+----------------------------------------------
+  If vcpkg is not installed yet, open PowerShell and run:
+
+      mkdir C:\dev
+      cd C:\dev
+      git clone https://github.com/microsoft/vcpkg.git
+      cd C:\dev\vcpkg
+      .\bootstrap-vcpkg.bat
+
+  Install the 64-bit Windows FreeGLUT package:
+
+      C:\dev\vcpkg\vcpkg.exe install freeglut:x64-windows
+
+  NOTE: CMakeLists.txt points to:
+      C:/dev/vcpkg/scripts/buildsystems/vcpkg.cmake
+  If you installed vcpkg somewhere else, update line 5 of CMakeLists.txt
+  (use forward slashes '/' even on Windows).
+
+3. BUILD WITH MSVC FROM THE COMMAND LINE
+----------------------------------------
+  Open "Developer PowerShell for VS" (or "x64 Native Tools Command Prompt
+  for VS") from the Start Menu so `cmake` and MSVC (`cl.exe` / MSBuild)
+  are automatically on your PATH.
+
+  Navigate to the project directory:
+
+      cd C:\dev\OpenGLApp
+
+  Configure a dedicated MSVC build folder (using `build_msvc` avoids conflicts
+  if `build\` was previously generated with MinGW):
+
+    For Visual Studio 2022:
+      cmake -B build_msvc -S . -G "Visual Studio 17 2022" -A x64
+
+    For Visual Studio 2026 (VS 18):
+      cmake -B build_msvc -S . -G "Visual Studio 18 2026" -A x64
+
+  Build the executable (choose Release for best framerate, or Debug):
+
+      cmake --build build_msvc --config Release
+      # or:
+      cmake --build build_msvc --config Debug
+
+  vcpkg automatically copies `freeglut.dll` (Release) or `freeglutd.dll`
+  (Debug) next to `OpenGLApp.exe` during the build.
+
+  Run the application:
+
+      .\build_msvc\Release\OpenGLApp.exe
+      # or for Debug:
+      .\build_msvc\Debug\OpenGLApp.exe
+
+4. ALTERNATIVE: OPEN & RUN DIRECTLY IN VISUAL STUDIO IDE
+--------------------------------------------------------
+  Option A (Solution file):
+    1. After running `cmake -B build_msvc -S . ...` above, open:
+         build_msvc\OpenGLApp.sln  (or OpenGLApp.slnx)
+    2. In Solution Explorer, right-click `OpenGLApp` -> "Set as Startup Project".
+    3. Select `x64` and `Release` (or `Debug`) in the top toolbar.
+    4. Press F5 (Debug) or Ctrl+F5 (Run without debugging).
+
+  Option B (Open Folder / CMake integration):
+    1. Open Visual Studio -> "Open a local folder" -> select `C:\dev\OpenGLApp`.
+    2. Wait for CMake configuration to finish in the Output pane.
+    3. Select `OpenGLApp.exe` as the Startup Item and press Ctrl+F5.
+
+5. COMMON C++ / MSVC TROUBLESHOOTING
+------------------------------------
+  - "'cmake' is not recognized":
+      Use "Developer PowerShell for VS", OR invoke Visual Studio's bundled
+      CMake directly, e.g.:
+      & "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" --build build_msvc --config Release
+  - Link error "cannot open OpenGLApp.exe" / "Access is denied" / "LNK1104":
+      An older `OpenGLApp.exe` window is still open and locking the file.
+      Close the OpenGL window and re-run the build.
+  - "CMakeCache.txt directory/generator mismatch":
+      Delete the old build folder or build into a fresh directory (`build_msvc`).
+  - Missing `freeglut.dll` / `freeglutd.dll` at runtime:
+      Copy it manually from:
+        C:\dev\vcpkg\installed\x64-windows\bin\freeglut.dll          (Release)
+        C:\dev\vcpkg\installed\x64-windows\debug\bin\freeglutd.dll   (Debug)
+      into the same folder as `OpenGLApp.exe`.
+
+
+================================================================================
+PART 2: RUNNING THE PYTHON VERSION WITH PyOpenGL (version_python\)
+================================================================================
+
+1. PREREQUISITES
+----------------
+  - Python 3.9 or newer (64-bit recommended): https://www.python.org/downloads/
+    During installation on Windows, check [x] "Add python.exe to PATH".
+  - Verify your Python version and architecture (should say 64-bit):
+
+      python --version
+      python -c "import platform; print(platform.architecture())"
+
+2. CREATE A VIRTUAL ENVIRONMENT & INSTALL PyOpenGL
+--------------------------------------------------
+  Open PowerShell in `C:\dev\OpenGLApp`:
+
+      cd C:\dev\OpenGLApp
+      python -m venv .venv
+      .\.venv\Scripts\Activate.ps1
+      python -m pip install --upgrade pip
+      pip install -r version_python\requirements.txt
+
+  NOTE: If `PyOpenGL-accelerate` fails to build on a very new Python version
+  (such as Python 3.14 without prebuilt wheels), install PyOpenGL by itself:
+
+      pip install PyOpenGL
+
+  The project runs completely fine with just `PyOpenGL` (no numpy/Pillow needed).
+
+3. PROVIDE 64-BIT FREEGLUT DLL ON WINDOWS (CRITICAL STEP!)
+----------------------------------------------------------
+  On Windows, PyOpenGL uses `freeglut.dll` for `glutInit`, `glutSolidCube`,
+  `glutSolidSphere`, window creation, and keyboard/mouse callbacks.
+
+  If you already installed FreeGLUT via vcpkg (Part 1), copy the 64-bit DLL
+  directly into `version_python\`:
+
+      Copy-Item C:\dev\vcpkg\installed\x64-windows\bin\freeglut.dll C:\dev\OpenGLApp\version_python\freeglut.dll
+
+  If you do NOT have vcpkg:
+    1. Download the prebuilt FreeGLUT Windows MSVC package from:
+         https://www.transmissionzero.co.uk/software/freeglut-devel/
+    2. Extract the zip and copy `freeglut\bin\x64\freeglut.dll` (matching your
+       64-bit Python!) into `C:\dev\OpenGLApp\version_python\freeglut.dll`
+       (or into a directory on your system PATH).
+
+  (On Linux/macOS: install FreeGLUT via your system package manager, e.g.
+   `sudo apt install freeglut3-dev` on Ubuntu/Debian.)
+
+4. RUN THE PYTHON VERSION
+-------------------------
+  From `C:\dev\OpenGLApp` (with `.venv` activated):
+
+      cd version_python
+      python main.py
+
+  Or directly from the project root:
+
+      python version_python\main.py
+
+5. COMMON PYTHON / PyOpenGL TROUBLESHOOTING
+-------------------------------------------
+  - `OpenGL.error.NullFunctionError: Attempt to call an undefined function glutInit`:
+      PyOpenGL could not find `freeglut.dll` (or found a 32-bit DLL with 64-bit
+      Python). Make sure the 64-bit `freeglut.dll` is inside `version_python\`
+      and run `python main.py` from inside `version_python\`.
+  - PowerShell blocks `Activate.ps1` ("running scripts is disabled"):
+      Run once for the current session:
+        Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+      Then re-run `.\.venv\Scripts\Activate.ps1`.
+  - Slower FPS in Python compared to C++:
+      Keep Textures (`-`) and Details (`=`) toggled on selectively, or use the
+      compiled C++ Release build (`build_msvc\Release\OpenGLApp.exe`) for full
+      60+ FPS performance.
+
+
+================================================================================
+PART 3: CONTROLS QUICK REFERENCE (BOTH C++ & PYTHON VERSIONS)
+================================================================================
+
+  Camera Modes & UI
+  -----------------
+    V           : Toggle between 1st-Person Walk and Free-Fly Drone mode
+    1 / 2       : Jump directly to 1st-Person Walk (1) or Free-Fly (2)
+    I           : Toggle the Heads-Up Display (HUD) on/off (hidden by default)
+    H           : Expand/collapse full Controls Help inside the HUD
+    R           : Reset camera, position, and time of day (11:30 AM)
+    Esc         : Quit
+
+  Looking Around (All Modes)
+  --------------------------
+    Arrow Keys  : Rotate viewing angle smoothly (Up/Down/Left/Right)
+    Left-Drag   : Click and drag mouse to look around
+
+  Movement
+  --------
+    W / A / S / D : Walk / strafe (1st-Person) or fly (Free-Fly)
+    Shift (hold)  : Sprint (1st-Person) or fast-fly boost (Free-Fly)
+    Space         : Jump (1st-Person) or fly up (Free-Fly)
+    E / Q         : Fly up / down (Free-Fly mode)
+    F             : Toggle automatic clockwise orbit pan around the monument
+
+  Day/Night Cycle & Scene Toggles (All Toggles OFF by Default)
+  ------------------------------------------------------------
+    O / P (hold)  : Rewind / advance time of day (24-hour cycle with sun, moon,
+                    stars, clouds, horizon fog, and monument night uplights)
+    L             : Toggle automatic day/night time progression
+    -             : Toggle procedural brick, grass, and marble textures ON/OFF
+    =             : Toggle extra details ON/OFF (surrounding lake moat, bridge
+                    with second reflecting pool, forest & palm trees, glowing
+                    walkway bollards, benches, floodlights, entrance pylons)
+    0             : Toggle traditional Bengali ceremonial flower wreaths &
+                    scattered petals at the monument base ON/OFF
+================================================================================

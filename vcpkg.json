@@ -1,0 +1,8 @@
+{
+  "name": "jatiyo-sriti-shoudho-opengl",
+  "version-string": "1.0.0",
+  "description": "Interactive 3D OpenGL visualization of Jatiyo Sriti Shoudho (National Martyrs' Memorial, Bangladesh)",
+  "dependencies": [
+    "freeglut"
+  ]
+}
